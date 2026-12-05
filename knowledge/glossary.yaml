@@ -1,0 +1,30 @@
+# Business definitions the LLM cannot guess from table names alone.
+- term: Revenue
+  definition: >
+    Sum of order_items.quantity * order_items.unit_price * (1 - order_items.discount_percent / 100.0)
+    for orders whose status is 'completed'. Cancelled and pending orders are never revenue. Shipping fees are not revenue.
+- term: Average order value (AOV)
+  definition: >
+    Revenue per completed order: total net item value of completed orders divided by the number of completed orders.
+- term: Active customer
+  definition: A customer with customers.is_active = TRUE.
+- term: Completed order
+  definition: An order with orders.status = 'completed'. Pending and cancelled orders are not completed.
+- term: Net item value
+  definition: quantity * unit_price * (1 - discount_percent / 100.0) for a line in order_items.
+- term: Delivery time
+  definition: Days between shipments.shipped_date and shipments.delivered_date, only for shipments with shipment_status = 'delivered'.
+- term: Resolution time
+  definition: Time between support_tickets.created_at and support_tickets.resolved_at, only for tickets with status 'resolved' or 'closed'.
+- term: Open ticket
+  definition: A support ticket whose status is 'open'. Tickets 'in_progress' are being worked on but are not 'open'.
+- term: Conversion rate
+  definition: For a marketing campaign, the number of campaign_customers rows with converted = TRUE divided by the total rows for that campaign.
+- term: Low stock
+  definition: A product whose total quantity_on_hand across warehouses is below the sum of its reorder_level values.
+- term: Last N months
+  definition: Rolling window ending today, e.g. order_date >= CURRENT_DATE - INTERVAL '3 months'.
+- term: Return
+  definition: A row in returns, linked to an order line through order_item_id. Refund amounts are in returns.refund_amount.
+- term: Restricted data
+  definition: Customer email, phone and password hash, and employee salary and email are restricted and cannot be queried.

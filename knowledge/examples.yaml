@@ -1,0 +1,77 @@
+# Approved question -> SQL pairs used as few-shot examples (retrieved by similarity).
+# Deliberately DIFFERENT from the evaluation questions in eval/questions.json.
+- question: What was the total revenue last month?
+  sql: |
+    SELECT ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_percent / 100.0)), 2) AS revenue
+    FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
+    WHERE o.status = 'completed' AND o.order_date >= CURRENT_DATE - INTERVAL '1 month'
+- question: Which 3 customers spent the most on completed orders?
+  sql: |
+    SELECT c.first_name, c.last_name,
+           ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_percent / 100.0)), 2) AS total_spent
+    FROM customers c JOIN orders o ON o.customer_id = c.customer_id
+    JOIN order_items oi ON oi.order_id = o.order_id
+    WHERE o.status = 'completed'
+    GROUP BY c.customer_id, c.first_name, c.last_name
+    ORDER BY total_spent DESC LIMIT 3
+- question: How many orders were placed in each status?
+  sql: |
+    SELECT status, COUNT(*) AS orders FROM orders GROUP BY status ORDER BY status
+- question: What is the average rating of each product category?
+  sql: |
+    SELECT c.category_name, ROUND(AVG(r.rating), 2) AS avg_rating
+    FROM reviews r JOIN products p ON p.product_id = r.product_id
+    JOIN categories c ON c.category_id = p.category_id
+    GROUP BY c.category_name ORDER BY c.category_name
+- question: How many support tickets are there for each priority?
+  sql: |
+    SELECT priority, COUNT(*) AS tickets FROM support_tickets GROUP BY priority ORDER BY priority
+- question: Which suppliers supply the Nova Laptop 14 inch?
+  sql: |
+    SELECT s.supplier_name FROM suppliers s
+    JOIN product_suppliers ps ON ps.supplier_id = s.supplier_id
+    JOIN products p ON p.product_id = ps.product_id
+    WHERE p.product_name = 'Nova Laptop 14 inch' ORDER BY s.supplier_name
+- question: How many customers signed up in 2025?
+  sql: |
+    SELECT COUNT(*) AS customers FROM customers WHERE EXTRACT(YEAR FROM signup_date) = 2025
+- question: What is the total stock of each warehouse?
+  sql: |
+    SELECT w.warehouse_name, SUM(i.quantity_on_hand) AS units
+    FROM warehouses w JOIN inventory i ON i.warehouse_id = w.warehouse_id
+    GROUP BY w.warehouse_name ORDER BY w.warehouse_name
+- question: How many shipments did each carrier deliver?
+  sql: |
+    SELECT carrier, COUNT(*) AS delivered FROM shipments WHERE shipment_status = 'delivered'
+    GROUP BY carrier ORDER BY carrier
+- question: What is the average salary-free headcount per department?
+  sql: |
+    SELECT d.department_name, COUNT(e.employee_id) AS employees
+    FROM departments d LEFT JOIN employees e ON e.department_id = d.department_id
+    GROUP BY d.department_name ORDER BY d.department_name
+
+- question: For completed purchases, calculate the mean basket value.
+  sql: |
+    SELECT ROUND(AVG(order_net_value), 2) AS average_order_value
+    FROM (
+        SELECT o.order_id,
+               SUM(oi.quantity * oi.unit_price *
+                   (1 - oi.discount_percent / 100.0)) AS order_net_value
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE o.status = 'completed'
+        GROUP BY o.order_id
+    ) order_values
+
+    - question: What is the average basket value per completed order?
+  sql: |
+    SELECT ROUND(AVG(order_net_value), 2) AS average_order_value
+    FROM (
+        SELECT o.order_id,
+               SUM(oi.quantity * oi.unit_price *
+                   (1 - oi.discount_percent / 100.0)) AS order_net_value
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE o.status = 'completed'
+        GROUP BY o.order_id
+    ) order_values

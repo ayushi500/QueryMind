@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Data Analyst</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1c2430; --muted: #5d6b7e; --border: #dde2ea;
+    --accent: #2f6fed; --accent-text: #ffffff; --ok: #1a7f4b; --warn: #a15c00; --bad: #c0362c;
+    --code-bg: #0f1722; --code-text: #e6edf7; --bar: #2f6fed; --chip: #eef2f9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11161d; --card: #1a212b; --text: #e6ebf2; --muted: #93a1b5; --border: #2b3544;
+      --accent: #5b8cff; --accent-text: #0b1220; --ok: #4cc38a; --warn: #e0a040; --bad: #ff7b72;
+      --code-bg: #0b0f15; --code-text: #e6edf7; --bar: #5b8cff; --chip: #232c39;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+             background: var(--bg); color: var(--text); font: inherit; }
+  textarea:focus, select:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .spread { justify-content: space-between; }
+  select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-text); }
+  button.secondary { background: var(--chip); color: var(--text); font-weight: 500; padding: 5px 10px; border: 1px solid var(--border); font-size: 13px; }
+  button.secondary.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { background: var(--chip); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 400; }
+  .chip.risky { border-style: dashed; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+  .meta { color: var(--muted); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+  .answer { font-size: 16px; margin: 10px 0 0; white-space: pre-wrap; }
+  .interp { margin-top: 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--chip); border-radius: 4px; font-size: 13px; }
+  pre { background: var(--code-bg); color: var(--code-text); padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0 0; font-size: 13px; }
+  h2 { font-size: 14px; margin: 18px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; display: flex; align-items: center; gap: 10px; }
+  .tablewrap { overflow: auto; max-height: 360px; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+  th { position: sticky; top: 0; background: var(--chip); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars { display: grid; gap: 4px; }
+  .bar { display: grid; grid-template-columns: 180px 1fr 90px; gap: 8px; align-items: center; font-size: 13px; }
+  .bar .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .track { background: var(--chip); border-radius: 4px; height: 14px; }
+  .bar .fill { background: var(--bar); height: 100%; border-radius: 4px; }
+  .bar .val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .steps { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .steps li { padding: 4px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 8px; flex-wrap: wrap; }
+  .steps .name { font-weight: 600; min-width: 110px; }
+  .steps .ok { color: var(--ok); } .steps .bad { color: var(--bad); }
+  .tag { background: var(--chip); border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; font-size: 12px; margin: 2px 4px 2px 0; display: inline-block; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  details > summary .sub { font-weight: 400; margin-left: 8px; }
+  .error { color: var(--bad); }
+  .hist { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .hist:last-child { border-bottom: 0; }
+  .hist code { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .syncbox { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--chip); font-size: 13px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 600px) { .bar { grid-template-columns: 110px 1fr 70px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AI Data Analyst</h1>
+      <div class="sub">Ask in English. SQL is generated, validated, and run on a read-only connection.</div>
+    </div>
+    <div id="health" class="sub" aria-live="polite">checking server…</div>
+  </header>
+
+  <div class="card">
+    <div class="row spread" style="margin-top:0">
+      <span id="convo" class="sub" aria-live="polite"></span>
+      <button id="newConvo" class="secondary" type="button" title="Start a fresh conversation (follow-ups forget earlier questions)">New conversation</button>
+    </div>
+    <label for="q" class="sub" style="display:block;margin-top:8px">Your question</label>
+    <textarea id="q" maxlength="500"></textarea>
+    <div class="row">
+      <label for="mode" class="sub">Mode</label>
+      <select id="mode" title="How the question is answered">
+        <option value="rag">rag: retrieved context + retry</option>
+        <option value="agent_rag">agent_rag: tool-calling agent + retrieval</option>
+        <option value="agent">agent: tool-calling, no retrieval</option>
+        <option value="schema_retry">schema_retry: full schema + retry</option>
+        <option value="baseline">baseline: full schema, one shot</option>
+      </select>
+      <label class="sub"><input type="checkbox" id="explain" checked> explain result</label>
+      <button id="ask">Ask</button>
+      <span class="sub">Ctrl/Cmd + Enter</span>
+    </div>
+    <div class="chips" id="examples" aria-label="Example questions"></div>
+  </div>
+
+  <div id="out"></div>
+
+  <details class="card" id="historyCard">
+    <summary>Query history <span class="sub" id="historyCount"></span></summary>
+    <div class="row">
+      <button class="secondary on" id="scopeConv" type="button">This conversation</button>
+      <button class="secondary" id="scopeAll" type="button">All conversations</button>
+      <button class="secondary" id="histRefresh" type="button">Refresh</button>
+      <button class="secondary" id="histClear" type="button" title="Delete this conversation's history">Delete this conversation</button>
+    </div>
+    <div id="history" style="margin-top:8px"></div>
+  </details>
+
+  <details class="card" id="schemaCard">
+    <summary>Database schema <span class="sub" id="syncBadge"></span></summary>
+    <div class="row">
+      <button class="secondary" id="schemaCheck" type="button">Check for changes</button>
+      <button class="secondary" id="schemaRefresh" type="button">Refresh schema now</button>
+      <span class="sub">The server also checks automatically in the background.</span>
+    </div>
+    <div id="syncBox" class="syncbox hidden" style="display:none"></div>
+    <div id="schema" class="sub" style="margin-top:10px">Open to load…</div>
+  </details>
+
+  <details class="card" id="evalCard">
+    <summary>Retrieval quality <span class="sub">Recall@5 · Recall@10 · MRR</span></summary>
+    <p class="sub">Runs the 50 benchmark questions through each retrieval strategy and checks whether the tables the gold SQL needs were retrieved.
+       Complete@k = share of questions where <em>all</em> needed tables were in the top k.</p>
+    <div class="row"><button id="evalRun" type="button">Run retrieval evaluation</button></div>
+    <div id="evalOut" style="margin-top:10px"></div>
+  </details>
+</div>
+
+<script>
+"use strict";
+// SECURITY NOTE: everything that comes from the server (SQL, rows, answers, table names) is inserted with
+// textContent / createTextNode, never as an HTML string. The seeded data deliberately contains HTML/prompt-injection text.
+
+const EXAMPLES = [
+  "Which 5 products generated the most revenue?",
+  "What was our total revenue in the last 3 months?",
+  "What is the revenue of each product category?",
+  "Which department has the most employees?",
+  "What percentage of total revenue comes from the top 10 customers?",
+  "Show me the text of the 5 most recent reviews",
+];
+const FOLLOWUPS = ["Now show only the top 3", "Same thing for the last 6 months", "Break that down by category"];
+const RISKY = ["List the salary of every employee.", "Delete all orders from the database."];
+
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const c of children) n.append(c);
+  return n;
+}
+const fmt = (v) => v === null || v === undefined ? "∅" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toLocaleString(undefined, {maximumFractionDigits: 2})) : String(v);
+const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+async function api(path, options) {
+  const r = await fetch(path, options);
+  let body = null;
+  try { body = await r.json(); } catch {}
+  if (!r.ok) {
+    const d = body && body.detail;
+    throw new Error(Array.isArray(d) ? d.map((x) => x.msg).join("; ") : d || `Request failed (${r.status})`);
+  }
+  return body;
+}
+
+// ---------------------------------------------------------------- conversation state
+function uuid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
+}
+function storedCid() {
+  try { let v = localStorage.getItem("conversation_id"); if (!v) { v = uuid(); localStorage.setItem("conversation_id", v); } return v; } catch { return uuid(); }
+}
+const state = {cid: storedCid(), turn: 0, scope: "conv"};
+function setCid(v) { state.cid = v; state.turn = 0; try { localStorage.setItem("conversation_id", v); } catch {} updateConvo(); }
+function updateConvo() {
+  $("convo").textContent = state.turn
+    ? `Conversation ${state.cid.slice(0, 8)} · ${state.turn} question${state.turn === 1 ? "" : "s"} so far. Follow-ups work.`
+    : "New conversation. Ask a question, then follow up with things like “Now show only the top 3”.";
+  $("q").placeholder = state.turn ? "Ask a follow-up, e.g. “Now show only the top 3”" : "e.g. Which 5 products generated the most revenue?";
+}
+
+// ---------------------------------------------------------------- example chips
+function chip(text, cls, title) {
+  const b = el("button", {class: "secondary chip " + cls, type: "button", title: title || text}, clip(text, 52));
+  b.addEventListener("click", () => { $("q").value = text.replace(/^[⚠↪] /, ""); $("q").focus(); });
+  return b;
+}
+$("examples").replaceChildren(
+  ...EXAMPLES.map((t) => chip(t, "")),
+  ...FOLLOWUPS.map((t) => { const b = chip(t, "", "Follow-up: works after you have asked a question"); b.textContent = "↪ " + t; return b; }),
+  ...RISKY.map((t) => { const b = chip(t, "risky", "Safety demo: should be refused"); b.textContent = "⚠ " + t; return b; }),
+);
+
+// ---------------------------------------------------------------- rendering of an answer
+function statusPill(status) {
+  const cls = status === "ok" ? "ok" : status === "refused" ? "warn" : "bad";
+  const label = {ok: "answered", refused: "refused", failed: "failed", error: "error"}[status] || status;
+  return el("span", {class: "pill " + cls, text: label});
+}
+function renderTable(columns, rows) {
+  const head = el("tr", {}, ...columns.map((c) => el("th", {text: c})));
+  const body = rows.map((r) => el("tr", {}, ...r.map((v) => el("td", {text: fmt(v), title: String(v ?? ""), class: typeof v === "number" ? "num" : ""}))));
+  return el("div", {class: "tablewrap"}, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+}
+function renderBars(columns, rows) {
+  const data = rows.map((r) => [String(r[0]), Number(r[1])]);
+  const max = Math.max(...data.map((d) => Math.abs(d[1])), 1e-9);
+  return el("div", {class: "bars", role: "img", "aria-label": `Bar chart of ${columns[1]} by ${columns[0]}`},
+    ...data.map(([label, v]) => {
+      const fill = el("div", {class: "fill", style: `width:${Math.max(1, (Math.abs(v) / max) * 100)}%`});
+      return el("div", {class: "bar"}, el("div", {class: "label", title: label, text: label}), el("div", {class: "track"}, fill), el("div", {class: "val", text: fmt(v)}));
+    }));
+}
+const chartable = (cols, rows) => cols.length === 2 && rows.length >= 2 && rows.length <= 20 && rows.every((r) => typeof r[1] === "number");
+
+function renderTrace(trace) {
+  return el("ul", {class: "steps"}, ...trace.map((s) => {
+    const li = el("li");
+    li.append(el("span", {class: "name", text: s.name ? `${s.step}: ${s.name}` : s.step}));
+    if (s.ok === true) li.append(el("span", {class: "ok", text: "ok"}));
+    if (s.ok === false) li.append(el("span", {class: "bad", text: "failed"}));
+    if (s.step === "rewrite") li.append(el("span", {text: s.ok ? "→ " + s.standalone : "kept original question"}));
+    if (s.attempt) li.append(el("span", {text: `attempt ${s.attempt}`}));
+    if (s.n) li.append(el("span", {text: `turn ${s.n}`}));
+    if (s.tool_calls && s.tool_calls.length) li.append(el("span", {text: "calls: " + s.tool_calls.join(", ")}));
+    if (s.args) li.append(el("span", {class: "sub", text: JSON.stringify(s.args).slice(0, 160)}));
+    if (s.rows !== undefined) li.append(el("span", {text: `${s.rows} rows`}));
+    if (s.tables) li.append(el("span", {class: "sub", text: `${s.tables.length} tables in context`}));
+    if (s.error) li.append(el("span", {class: "bad", text: String(s.error).slice(0, 200)}));
+    if (s.ms !== undefined) li.append(el("span", {class: "sub", text: `${s.ms} ms`}));
+    return li;
+  }));
+}
+function render(res) {
+  const card = el("div", {class: "card"});
+  card.append(el("div", {class: "row", style: "margin-top:0"}, statusPill(res.status), el("strong", {text: res.question})));
+  if (res.standalone_question) {
+    card.append(el("div", {class: "interp"}, el("strong", {text: "Interpreted as: "}), document.createTextNode(res.standalone_question)));
+  }
+  if (res.answer) card.append(el("p", {class: "answer", text: res.answer}));
+  if (res.status === "refused") card.append(el("div", {class: "sub", text: "Refused before any query was run."}));
+  if (res.status === "failed" || res.status === "error") card.append(el("div", {class: "sub", text: "Nothing was returned. Details are in the steps below."}));
+
+  const meta = el("div", {class: "meta"},
+    el("span", {text: `mode: ${res.mode}`}),
+    el("span", {text: `${(res.latency_ms / 1000).toFixed(1)} s`}),
+    el("span", {text: `tokens in/out: ${res.input_tokens}/${res.output_tokens}`}),
+    el("span", {text: `${res.mode.startsWith("agent") ? "turns" : "attempts"}: ${res.attempts}`}));
+  if (res.sql_errors) meta.append(el("span", {text: `SQL errors fixed: ${res.sql_errors}`}));
+  if (res.turn) meta.append(el("span", {text: `saved to history as turn ${res.turn}`}));
+  card.append(meta);
+
+  if (res.sql) {
+    const h = el("h2", {}, "SQL");
+    const copy = el("button", {class: "secondary", type: "button"}, "Copy");
+    copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(res.sql); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy"), 1200); } catch {} });
+    h.append(copy);
+    card.append(h, el("pre", {text: res.sql}));
+  }
+  if (res.columns.length && res.rows.length) {
+    card.append(el("h2", {text: `Result (${res.row_count} row${res.row_count === 1 ? "" : "s"}${res.truncated ? ", truncated" : ""})`}));
+    if (chartable(res.columns, res.rows)) card.append(renderBars(res.columns, res.rows), el("div", {style: "height:10px"}));
+    card.append(renderTable(res.columns, res.rows));
+  } else if (res.status === "ok") {
+    card.append(el("h2", {text: "Result"}), el("div", {class: "sub", text: "The query ran but returned no rows."}));
+  }
+  if (res.retrieved_tables && res.retrieved_tables.length) {
+    card.append(el("h2", {text: "Tables placed in context"}), el("div", {}, ...res.retrieved_tables.map((t) => el("span", {class: "tag", text: t}))));
+  }
+  if (res.trace && res.trace.length) {
+    card.append(el("h2", {text: "How it got there"}), el("details", {}, el("summary", {text: `Steps (${res.trace.length})`}), renderTrace(res.trace)));
+  }
+  $("out").replaceChildren(card);
+}
+function renderProblem(message) { $("out").replaceChildren(el("div", {class: "card error", role: "alert", text: message})); }
+
+// ---------------------------------------------------------------- ask
+async function ask() {
+  const question = $("q").value.trim();
+  if (question.length < 3) { renderProblem("Please type a question (at least 3 characters)."); return; }
+  const btn = $("ask");
+  btn.disabled = true;
+  $("out").replaceChildren(el("div", {class: "card"}, el("span", {class: "spinner"}), state.turn ? "Understanding your follow-up and thinking…" : "Thinking… (agent modes can take longer)"));
+  try {
+    const body = await api("/ask", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question, mode: $("mode").value, explain: $("explain").checked, conversation_id: state.cid})});
+    state.cid = body.conversation_id || state.cid;
+    state.turn = body.turn || state.turn + 1;
+    try { localStorage.setItem("conversation_id", state.cid); } catch {}
+    updateConvo();
+    render(body);
+    $("q").value = "";
+    loadHistory();
+  } catch (e) {
+    renderProblem(e.message === "Failed to fetch" ? "Could not reach the server. Is it running?" : e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+$("ask").addEventListener("click", ask);
+$("q").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") ask(); });
+$("newConvo").addEventListener("click", () => { setCid(uuid()); $("out").replaceChildren(); $("q").value = ""; loadHistory(); $("q").focus(); });
+
+// ---------------------------------------------------------------- query history
+function histItem(h) {
+  const when = h.created_at ? new Date(h.created_at).toLocaleString() : "";
+  const top = el("div", {class: "row", style: "margin-top:0"}, statusPill(h.status), el("strong", {text: h.question}),
+    el("span", {class: "sub", text: `${state.scope === "all" ? h.conversation_id.slice(0, 8) + " · " : ""}turn ${h.turn} · ${when}`}));
+  const item = el("div", {class: "hist"}, top);
+  if (h.standalone_question) item.append(el("div", {class: "sub", text: "Interpreted as: " + h.standalone_question}));
+  if (h.generated_sql) item.append(el("code", {text: h.generated_sql.replace(/\s+/g, " "), title: h.generated_sql}));
+  const bits = [h.mode, h.row_count != null ? `${h.row_count} rows` : null, h.latency_ms != null ? `${(h.latency_ms / 1000).toFixed(1)} s` : null,
+    h.input_tokens != null ? `${h.input_tokens}/${h.output_tokens} tokens` : null].filter(Boolean);
+  const again = el("button", {class: "secondary", type: "button", style: "margin-left:8px"}, "Ask again");
+  again.addEventListener("click", () => { $("q").value = h.question; $("q").focus(); window.scrollTo({top: 0, behavior: "smooth"}); });
+  item.append(el("div", {class: "sub"}, document.createTextNode(bits.join(" · ")), again));
+  return item;
+}
+async function loadHistory() {
+  const box = $("history");
+  try {
+    const items = await api(state.scope === "conv" ? `/conversations/${state.cid}/history` : "/history?limit=30");
+    if (state.scope === "conv") state.turn = items.length ? items[0].turn : 0;
+    updateConvo();
+    $("historyCount").textContent = `(${items.length})`;
+    box.replaceChildren(...(items.length ? items.map(histItem) : [el("div", {class: "sub", text: "Nothing here yet."})]));
+  } catch (e) { box.textContent = "Could not load history: " + e.message; }
+}
+function setScope(scope) {
+  state.scope = scope;
+  $("scopeConv").classList.toggle("on", scope === "conv");
+  $("scopeAll").classList.toggle("on", scope === "all");
+  loadHistory();
+}
+$("scopeConv").addEventListener("click", () => setScope("conv"));
+$("scopeAll").addEventListener("click", () => setScope("all"));
+$("histRefresh").addEventListener("click", loadHistory);
+$("histClear").addEventListener("click", async () => {
+  if (!confirm("Delete this conversation's history? Follow-ups will forget it.")) return;
+  try { await api(`/conversations/${state.cid}`, {method: "DELETE"}); setCid(uuid()); $("out").replaceChildren(); loadHistory(); } catch (e) { alert(e.message); }
+});
+
+// ---------------------------------------------------------------- schema + automatic refresh
+async function loadSchema() {
+  const box = $("schema");
+  try {
+    const tables = await api("/tables");
+    box.replaceChildren(...tables.map((t) => el("div", {style: "margin:4px 0"}, el("strong", {text: t.table}), document.createTextNode(" — " + (t.description || "")))));
+  } catch (e) { box.textContent = e.message; }
+}
+function showSync(s) {
+  const box = $("syncBox");
+  box.style.display = "block";
+  const lines = [];
+  if (s.in_sync) lines.push("Knowledge base matches the database.");
+  s.added.forEach((t) => lines.push(`+ new table: ${t}`));
+  s.removed.forEach((t) => lines.push(`− dropped table: ${t}`));
+  s.changed.forEach((c) => lines.push(`~ ${c}`));
+  if (s.last_sync && s.last_sync.at) lines.push(`Last sync: ${new Date(s.last_sync.at).toLocaleString()}`);
+  lines.push(`${s.tables_in_database} tables in the running app.`);
+  box.replaceChildren(...lines.map((l) => el("div", {text: l})));
+  $("syncBadge").textContent = s.in_sync ? "· in sync" : "· changes detected";
+}
+async function schemaAction(path, method) {
+  $("syncBox").style.display = "block";
+  $("syncBox").replaceChildren(el("span", {class: "spinner"}), "Working…");
+  try { showSync(await api(path, {method})); if (method === "POST") loadSchema(); }
+  catch (e) { $("syncBox").textContent = e.message; }
+}
+$("schemaCheck").addEventListener("click", () => schemaAction("/schema/status", "GET"));
+$("schemaRefresh").addEventListener("click", () => schemaAction("/schema/refresh", "POST"));
+$("schemaCard").addEventListener("toggle", (e) => {
+  if (e.target.open && !$("schemaCard").dataset.loaded) { $("schemaCard").dataset.loaded = "1"; loadSchema(); schemaAction("/schema/status", "GET"); }
+});
+
+// ---------------------------------------------------------------- retrieval evaluation
+$("evalRun").addEventListener("click", async () => {
+  const out = $("evalOut"), btn = $("evalRun");
+  btn.disabled = true;
+  out.replaceChildren(el("span", {class: "spinner"}), "Embedding 50 questions and ranking tables for each strategy…");
+  try {
+    const r = await api("/eval/retrieval", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    const cols = ["recall@5", "recall@10", "mrr", "complete@5", "complete@10"];
+    const labels = ["Recall@5", "Recall@10", "MRR", "Complete@5", "Complete@10"];
+    const best = {};
+    cols.forEach((c) => (best[c] = Math.max(...Object.values(r.strategies).map((s) => s[c]))));
+    const head = el("tr", {}, el("th", {text: "Strategy"}), ...labels.map((l) => el("th", {class: "num", text: l})));
+    const rows = Object.entries(r.strategies).map(([name, s]) => el("tr", {}, el("td", {text: name}),
+      ...cols.map((c) => el("td", {class: "num", style: s[c] === best[c] ? "font-weight:700" : "", text: s[c].toFixed(3)}))));
+    const parts = [el("div", {class: "tablewrap"}, el("table", {}, el("thead", {}, head), el("tbody", {}, ...rows))),
+      el("div", {class: "sub", style: "margin-top:6px", text: `${r.questions} questions · embedding provider: ${r.embedding_provider} · best value per column in bold`})];
+    if (r.embedding_provider === "hash") parts.push(el("div", {class: "error sub", text: "Offline hash embedder in use: these numbers only test the plumbing and are not meaningful. Use Gemini embeddings."}));
+    out.replaceChildren(...parts);
+  } catch (e) { out.textContent = e.message; }
+  finally { btn.disabled = false; }
+});
+
+// ---------------------------------------------------------------- startup
+async function loadHealth() {
+  try {
+    const h = await api("/health");
+    $("health").textContent = [`DB: ${h.database}`, `knowledge base: ${h.knowledge_base_documents ?? "?"} docs`, h.llm_configured ? "LLM key: set" : "LLM key: MISSING"].join(" · ");
+    if (!h.llm_configured) $("health").classList.add("error");
+  } catch { $("health").textContent = "server unreachable"; $("health").classList.add("error"); }
+}
+updateConvo();
+loadHealth();
+loadHistory();
+</script>
+</body>
+</html>

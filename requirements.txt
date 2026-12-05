@@ -1,0 +1,15 @@
+# Versions below are the ones the test suite was run against.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+pgvector==0.5.1
+sqlglot==30.36.0
+langgraph==1.2.25
+google-genai==3.6.1
+python-dotenv==1.2.4
+PyYAML==6.0.3
+pytest==9.2.0
+httpx==0.29.0

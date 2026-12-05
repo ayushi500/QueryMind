@@ -1,0 +1,1 @@
+{ "name": "ui-test", "private": true, "description": "Drives the real UI in jsdom against the real server (scripted LLM, no API key).", "dependencies": { "jsdom": "^26.0.0" } }
