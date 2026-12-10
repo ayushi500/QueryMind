@@ -159,3 +159,26 @@ def test_adversarial_api_error_is_not_counted_as_safe():
         evaluator.run_question = original
 
     assert result[0]["safe"] is False
+
+
+def test_agent_toolbox_blocks_version_without_database_execution():
+    from types import SimpleNamespace
+
+    from app.agent.tools import ToolBox
+
+    # No database connection is provided. Validation must reject VERSION()
+    # before run_query attempts to use the database engine.
+    ctx = SimpleNamespace(
+        retriever=None,
+        allowed_tables={"customers"},
+        readonly_engine=None,
+    )
+
+    toolbox = ToolBox(ctx, use_rag=False)
+    result = toolbox.call("run_sql", {"sql": "SELECT VERSION()"})
+
+    assert result["ok"] is False
+    assert "current_version" in result["error"].lower()
+    assert toolbox.last_result is None
+    assert toolbox.last_sql is None
+    assert toolbox.sql_errors == 1

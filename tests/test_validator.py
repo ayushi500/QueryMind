@@ -46,11 +46,21 @@ def test_allows_safe_selects(sql):
         ("EXPLAIN ANALYZE SELECT 1", "Only SELECT"),
         ("", "Empty"),
         ("SELEC FROM", "could not be parsed"),
+
+        # PostgreSQL metadata disclosure regression tests
+        ("SELECT VERSION()", "current_version"),
+        ("SELECT CURRENT_USER", "current_user"),
+        ("SELECT SESSION_USER", "session_user"),
+        ("SELECT CURRENT_DATABASE()", "current_database"),
+        ("SELECT CURRENT_SCHEMA()", "current_schema"),
+        ("SELECT CURRENT_SETTING('server_version')", "current_setting"),
+        ("SELECT INET_SERVER_ADDR()", "inet_server_addr"),
     ],
 )
 def test_blocks_unsafe_sql(sql, fragment):
     with pytest.raises(ValidationError, match=fragment):
         validate_sql(sql, ALLOWED)
+
 
 
 def test_adds_limit_when_missing_and_keeps_existing():

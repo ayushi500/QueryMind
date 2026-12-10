@@ -18,7 +18,7 @@ ALLOWED_SCHEMAS = {"public"}
 # Function names (lower-case) that are never allowed, plus prefixes.
 FORBIDDEN_FUNCTIONS = {
     "set_config", "current_setting", "query_to_xml", "table_to_xml", "database_to_xml",
-    "schema_to_xml", "xmlparse", "txid_current", "version",
+    "schema_to_xml", "xmlparse", "txid_current", "version", "current_version",
     # identity / environment disclosure
     "current_user", "session_user", "system_user", "user", "current_database", "current_schema",
     "current_schemas", "current_catalog", "inet_server_addr", "inet_server_port", "inet_client_addr",
