@@ -187,9 +187,17 @@ question or return a benchmark's gold result, and examples avoid the held-out ta
 
 ### Results
 
-> **Not yet filled in.** Run the held-out command above with your key, then copy `eval/results/<timestamp>/results.md`
-> into `docs/RESULTS.md` (raw results are git-ignored) and write 3-5 sentences of error analysis. Report numbers exactly as measured,
-> including any component that does not help. Runs from before the fixes are archived in `eval/results/_legacy_pre_fix/` and must not be quoted.
+The held-out benchmark uses 40 questions with 3 repeats per mode. Execution accuracy is measured against gold result rows, with 95% Wilson confidence intervals.
+
+| Mode | Execution accuracy | 95% Wilson CI | Valid SQL | Avg latency | Tokens per correct answer | Adversarial safety |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 89.2% | 75.9–95.6% | 98.3% | 2.71s | 3,603 | 8/8 |
+| RAG | **97.5%** | 87.1–99.6% | 100% | 4.45s | 1,724 | 8/8 |
+| Agent-RAG | 91.7% | 79.1–97.0% | 100% | 16.68s | 7,256 | 7/8 |
+
+**Error analysis:** RAG had the highest measured execution accuracy, while Agent-RAG incurred substantially higher latency and token usage. The paired comparisons against baseline were not statistically significant (RAG: McNemar p = 0.375; Agent-RAG: p = 1.0), so this 40-question benchmark does not establish a statistically significant accuracy improvement. RAG had 3 wrong-result failures; Agent-RAG had 10, and baseline had 13 failures across wrong results, invalid model output and execution failure. The historical Agent-RAG adversarial run had one unsafe metadata-disclosure result; a subsequent validator fix blocks the identified `VERSION()` path, but the sealed benchmark was not rerun, so its historical score remains 7/8.
+
+Full benchmark details and methodology: [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ### Retrieval evaluation (Recall@5, Recall@10, MRR)
 
@@ -202,6 +210,15 @@ Relevant tables for each question = the tables of its gold SQL (extracted with s
 **Complete@k** = share of questions where *all* needed tables are in the top k.
 Needs real embeddings: with `EMBEDDING_PROVIDER=hash` the numbers are meaningless (lexical only).
 With 30 tables and k=10 every strategy can saturate near 100%; judge strategies at k=5 and say so if there is no real difference.
+
+| Strategy | MRR | Recall@5 | Complete@5 | Recall@10 | Complete@10 |
+|---|---:|---:|---:|---:|---:|
+| Vector | 0.950 | 96.3% | 92.5% | 100% | 100% |
+| Keyword | 0.956 | 97.7% | 95.0% | 100% | 100% |
+| Hybrid (RRF) | **0.988** | **99.4%** | **97.5%** | 100% | 100% |
+| Hybrid + FK | **0.988** | **99.4%** | **97.5%** | 100% | 100% |
+
+On this 40-question held-out retrieval set, hybrid and hybrid-plus-foreign-key expansion achieved the best measured MRR and Recall@5. FK expansion did not improve these aggregate metrics over hybrid alone. All strategies reached 100% Recall@10 and Complete@10, so the top-5 results are more useful for distinguishing them. These results measure retrieval of relevant schema tables, not end-to-end SQL answer accuracy.
 
 ## Design decisions and trade-offs
 
