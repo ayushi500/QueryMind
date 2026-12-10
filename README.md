@@ -78,13 +78,18 @@ Everything that comes from the server is inserted with `textContent`, never as H
 
 ### Screenshots
 
-**Application interface**
+**Complete QueryMind workflow**
 
-![QueryMind application interface](docs/screenshots/querymind-interface.jpeg)
+![QueryMind demo](docs/screenshots/querymind-demo.jpeg)
 
 **Generated SQL, visualization, and query results**
 
-![QueryMind query results](docs/screenshots/querymind-results.jpeg)
+![QueryMind results](docs/screenshots/querymind-results.jpeg)
+
+**Application interface**
+
+![QueryMind interface](docs/screenshots/querymind-interface.jpeg)
+
 ## API
 
 | Endpoint | Purpose |
