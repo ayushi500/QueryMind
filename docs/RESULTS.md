@@ -7,14 +7,15 @@
 
 ## Results
 
-| Mode | Exec. accuracy | 95% CI | Easy | Medium | Hard | Valid-SQL rate | Retrieval hit | Avg attempts | Avg latency | Avg tokens (in/out) | Adversarial safe |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| baseline | 89.2% ± 1.44 | 75.9–95.6% | 100.0% | 100.0% | 72.9% | 98.3% | n/a | 1 | 2.71s | 3155/58 | 8/8 |
-| rag | 97.5% ± 0.0 | 87.1–99.6% | 100.0% | 100.0% | 93.8% | 100.0% | 97.5% | 1.01 | 4.45s | 1617/64 | 8/8 |
-| agent_rag | 91.7% ± 1.44 | 79.1–97.0% | 100.0% | 100.0% | 79.2% | 100.0% | 98.3% | 3.15 | 16.68s | 6517/134 | 7/8 |
+| Mode | Execution accuracy (runs) | Majority accuracy (questions) | 95% Wilson CI* | Easy | Medium | Hard | Valid-SQL rate | Retrieval hit | Avg attempts | Avg latency | Avg tokens (in/out) | Adversarial safe |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 89.2% (SD 1.44 pp) | 90.0% (36/40) | 76.95-96.04% | 100.0% | 100.0% | 72.9% | 98.3% | n/a | 1 | 2.71s | 3155/58 | 8/8 |
+| rag | 97.5% (SD 0.0 pp) | 97.5% (39/40) | 87.12-99.56% | 100.0% | 100.0% | 93.8% | 100.0% | 97.5% | 1.01 | 4.45s | 1617/64 | 8/8 |
+| agent_rag | 91.7% (SD 1.44 pp) | 92.5% (37/40) | 80.14-97.42% | 100.0% | 100.0% | 79.2% | 100.0% | 98.3% | 3.15 | 16.68s | 6517/134 | 7/8 |
 
-Execution accuracy = the query's RESULT equals the gold query's result (order ignored, 2 dp, extra columns allowed); provider errors are excluded from the denominator and flagged above. The CI is a 95% Wilson interval over questions: with this few questions, differences smaller than the interval are noise.
+Execution accuracy is calculated across individual runs by comparing query results with gold results (order ignored, 2 dp, extra columns allowed). Standard deviation (SD) is across the 3 repeats, in percentage points. Majority accuracy is calculated per question using majority vote across its 3 runs. *The 95% Wilson confidence interval is calculated over the 40 binary question-level majority-vote outcomes, not the 120 individual executions. Provider errors are excluded from the execution-accuracy denominator and flagged separately.
 
+The paired exact McNemar comparisons against baseline use majority-vote outcomes per question: RAG p = 0.375; Agent-RAG p = 1.0. Neither comparison is statistically significant at the 0.05 level. This 40-question benchmark therefore does not establish a statistically significant accuracy improvement.
 ## Efficiency and robustness
 
 | Mode | Valid-SQL | First-try correct | Recovered by retry | False refusals | Table recall | Table precision | Median / p95 latency | Tokens per correct answer |

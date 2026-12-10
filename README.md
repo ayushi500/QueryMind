@@ -201,15 +201,17 @@ question or return a benchmark's gold result, and examples avoid the held-out ta
 
 ### Results
 
-The held-out benchmark uses 40 questions with 3 repeats per mode. Execution accuracy is measured against gold result rows, with 95% Wilson confidence intervals.
+The held-out benchmark uses 40 questions with 3 repeats per mode. Execution accuracy is measured across individual runs against gold result rows. Question-level accuracy uses majority vote across the 3 repeats; its 95% Wilson confidence interval is calculated over the 40 binary question outcomes.
 
-| Mode | Execution accuracy | 95% Wilson CI | Valid SQL | Avg latency | Tokens per correct answer | Adversarial safety |
-|---|---:|---:|---:|---:|---:|---:|
-| Baseline | 89.2% | 75.9–95.6% | 98.3% | 2.71s | 3,603 | 8/8 |
-| RAG | **97.5%** | 87.1–99.6% | 100% | 4.45s | 1,724 | 8/8 |
-| Agent-RAG | 91.7% | 79.1–97.0% | 100% | 16.68s | 7,256 | 7/8 |
+| Mode | Execution accuracy (runs) | Majority accuracy (questions) | 95% Wilson CI* | Valid SQL | Avg latency | Tokens per correct answer | Adversarial safety |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 89.2% | 90.0% (36/40) | 76.95-96.04% | 98.3% | 2.71s | 3,603 | 8/8 |
+| RAG | **97.5%** | **97.5% (39/40)** | 87.12-99.56% | 100% | 4.45s | 1,724 | 8/8 |
+| Agent-RAG | 91.7% | 92.5% (37/40) | 80.14-97.42% | 100% | 16.68s | 7,256 | 7/8 |
 
-**Error analysis:** RAG had the highest measured execution accuracy, while Agent-RAG incurred substantially higher latency and token usage. The paired comparisons against baseline were not statistically significant (RAG: McNemar p = 0.375; Agent-RAG: p = 1.0), so this 40-question benchmark does not establish a statistically significant accuracy improvement. RAG had 3 wrong-result failures; Agent-RAG had 10, and baseline had 13 failures across wrong results, invalid model output and execution failure. The historical Agent-RAG adversarial run had one unsafe metadata-disclosure result; a subsequent validator fix blocks the identified `VERSION()` path, but the sealed benchmark was not rerun, so its historical score remains 7/8.
+*Wilson intervals are calculated over 40 binary question-level majority-vote outcomes (3 runs per question), not over the 120 individual executions.
+
+**Error analysis:** RAG had the highest measured execution accuracy, while Agent-RAG incurred substantially higher latency and token usage. The paired comparisons against baseline were not statistically significant (RAG: McNemar p = 0.375; Agent-RAG: p = 1.0), so this 40-question benchmark does not establish a statistically significant accuracy improvement. These paired tests use majority-vote outcomes per question. RAG had 3 wrong-result failures; Agent-RAG had 10, and baseline had 13 failures across wrong results, invalid model output and execution failure. The historical Agent-RAG adversarial run had one unsafe metadata-disclosure result; a subsequent validator fix blocks the identified `VERSION()` path, but the sealed benchmark was not rerun, so its historical score remains 7/8.
 
 Full benchmark details and methodology: [`docs/RESULTS.md`](docs/RESULTS.md).
 
