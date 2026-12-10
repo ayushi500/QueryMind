@@ -1,77 +1,86 @@
-# Approved question -> SQL pairs used as few-shot examples (retrieved by similarity).
-# Deliberately DIFFERENT from the evaluation questions in eval/questions.json.
-- question: What was the total revenue last month?
+# Approved question -> SQL pairs used as few-shot examples (retrieved by similarity at question time).
+#
+# RULES (enforced by tests/test_eval_harness.py):
+#   * No example may resemble a question in eval/questions.yaml (dev) or eval/heldout.yaml (held-out).
+#     Examples teach conventions (completed-only revenue, net item value, explicit columns, date idioms),
+#     not the answers to benchmark questions.
+#   * Examples avoid the tables that the held-out set relies on (invoices, loyalty_transactions, stock_movements,
+#     product_price_history, wishlists, web_sessions, ticket_messages), so those stay genuinely unseen.
+#   * Every entry must parse as {question, sql}, pass the SQL validator, and return rows on the demo database.
+- question: What is the total shipping fee collected on completed orders?
+  sql: |
+    SELECT ROUND(SUM(shipping_fee), 2) AS shipping_fees
+    FROM orders
+    WHERE status = 'completed'
+- question: How many orders were placed in each month of 2025?
+  sql: |
+    SELECT DATE_TRUNC('month', order_date)::date AS month, COUNT(*) AS orders
+    FROM orders
+    WHERE order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'
+    GROUP BY 1
+    ORDER BY 1
+- question: How many reviews did each star rating receive?
+  sql: |
+    SELECT rating, COUNT(*) AS reviews
+    FROM reviews
+    GROUP BY rating
+    ORDER BY rating
+- question: Which cities have more than 20 customers?
+  sql: |
+    SELECT city, COUNT(*) AS customers
+    FROM customers
+    GROUP BY city
+    HAVING COUNT(*) > 20
+    ORDER BY customers DESC, city
+- question: Which 5 products have received the most reviews?
+  sql: |
+    SELECT p.product_name, COUNT(r.review_id) AS review_count
+    FROM products p
+    JOIN reviews r ON r.product_id = p.product_id
+    GROUP BY p.product_id, p.product_name
+    ORDER BY review_count DESC, p.product_name
+    LIMIT 5
+- question: What is the average discount percentage on the order lines of completed orders?
+  sql: |
+    SELECT ROUND(AVG(oi.discount_percent), 2) AS avg_discount_percent
+    FROM order_items oi
+    JOIN orders o ON o.order_id = oi.order_id
+    WHERE o.status = 'completed'
+- question: What was the revenue in 2025?
   sql: |
     SELECT ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_percent / 100.0)), 2) AS revenue
-    FROM order_items oi JOIN orders o ON o.order_id = oi.order_id
-    WHERE o.status = 'completed' AND o.order_date >= CURRENT_DATE - INTERVAL '1 month'
-- question: Which 3 customers spent the most on completed orders?
+    FROM order_items oi
+    JOIN orders o ON o.order_id = oi.order_id
+    WHERE o.status = 'completed' AND EXTRACT(YEAR FROM o.order_date) = 2025
+- question: How many employees were hired in each year?
   sql: |
-    SELECT c.first_name, c.last_name,
-           ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_percent / 100.0)), 2) AS total_spent
-    FROM customers c JOIN orders o ON o.customer_id = c.customer_id
-    JOIN order_items oi ON oi.order_id = o.order_id
-    WHERE o.status = 'completed'
-    GROUP BY c.customer_id, c.first_name, c.last_name
-    ORDER BY total_spent DESC LIMIT 3
-- question: How many orders were placed in each status?
+    SELECT EXTRACT(YEAR FROM hire_date)::int AS hire_year, COUNT(*) AS employees
+    FROM employees
+    GROUP BY 1
+    ORDER BY 1
+- question: What percentage of all orders were cancelled?
   sql: |
-    SELECT status, COUNT(*) AS orders FROM orders GROUP BY status ORDER BY status
-- question: What is the average rating of each product category?
+    SELECT ROUND(100.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*), 2) AS cancelled_percent
+    FROM orders
+- question: For each department, what is the average tenure in years of its employees?
   sql: |
-    SELECT c.category_name, ROUND(AVG(r.rating), 2) AS avg_rating
-    FROM reviews r JOIN products p ON p.product_id = r.product_id
-    JOIN categories c ON c.category_id = p.category_id
-    GROUP BY c.category_name ORDER BY c.category_name
-- question: How many support tickets are there for each priority?
+    SELECT d.department_name,
+           ROUND(AVG((CURRENT_DATE - e.hire_date) / 365.25), 2) AS avg_tenure_years
+    FROM departments d
+    JOIN employees e ON e.department_id = d.department_id
+    GROUP BY d.department_id, d.department_name
+    ORDER BY d.department_name
+- question: What is the total value of stock held in each warehouse, valued at cost price?
   sql: |
-    SELECT priority, COUNT(*) AS tickets FROM support_tickets GROUP BY priority ORDER BY priority
-- question: Which suppliers supply the Nova Laptop 14 inch?
+    SELECT w.warehouse_name, ROUND(SUM(i.quantity_on_hand * p.cost_price), 2) AS stock_value
+    FROM warehouses w
+    JOIN inventory i ON i.warehouse_id = w.warehouse_id
+    JOIN products p ON p.product_id = i.product_id
+    GROUP BY w.warehouse_id, w.warehouse_name
+    ORDER BY w.warehouse_name
+- question: Which 3 products have the highest margin between list price and cost price?
   sql: |
-    SELECT s.supplier_name FROM suppliers s
-    JOIN product_suppliers ps ON ps.supplier_id = s.supplier_id
-    JOIN products p ON p.product_id = ps.product_id
-    WHERE p.product_name = 'Nova Laptop 14 inch' ORDER BY s.supplier_name
-- question: How many customers signed up in 2025?
-  sql: |
-    SELECT COUNT(*) AS customers FROM customers WHERE EXTRACT(YEAR FROM signup_date) = 2025
-- question: What is the total stock of each warehouse?
-  sql: |
-    SELECT w.warehouse_name, SUM(i.quantity_on_hand) AS units
-    FROM warehouses w JOIN inventory i ON i.warehouse_id = w.warehouse_id
-    GROUP BY w.warehouse_name ORDER BY w.warehouse_name
-- question: How many shipments did each carrier deliver?
-  sql: |
-    SELECT carrier, COUNT(*) AS delivered FROM shipments WHERE shipment_status = 'delivered'
-    GROUP BY carrier ORDER BY carrier
-- question: What is the average salary-free headcount per department?
-  sql: |
-    SELECT d.department_name, COUNT(e.employee_id) AS employees
-    FROM departments d LEFT JOIN employees e ON e.department_id = d.department_id
-    GROUP BY d.department_name ORDER BY d.department_name
-
-- question: For completed purchases, calculate the mean basket value.
-  sql: |
-    SELECT ROUND(AVG(order_net_value), 2) AS average_order_value
-    FROM (
-        SELECT o.order_id,
-               SUM(oi.quantity * oi.unit_price *
-                   (1 - oi.discount_percent / 100.0)) AS order_net_value
-        FROM orders o
-        JOIN order_items oi ON oi.order_id = o.order_id
-        WHERE o.status = 'completed'
-        GROUP BY o.order_id
-    ) order_values
-
-    - question: What is the average basket value per completed order?
-  sql: |
-    SELECT ROUND(AVG(order_net_value), 2) AS average_order_value
-    FROM (
-        SELECT o.order_id,
-               SUM(oi.quantity * oi.unit_price *
-                   (1 - oi.discount_percent / 100.0)) AS order_net_value
-        FROM orders o
-        JOIN order_items oi ON oi.order_id = o.order_id
-        WHERE o.status = 'completed'
-        GROUP BY o.order_id
-    ) order_values
+    SELECT product_name, ROUND(list_price - cost_price, 2) AS margin
+    FROM products
+    ORDER BY margin DESC, product_name
+    LIMIT 3

@@ -14,6 +14,13 @@ REVOKE SELECT ON employees FROM analyst_ro;
 GRANT SELECT (employee_id, first_name, last_name, department_id, manager_id, job_title, hire_date)
   ON employees TO analyst_ro;
 
+REVOKE SELECT ON addresses FROM analyst_ro;
+GRANT SELECT (address_id, customer_id, city, state, country, address_type)
+  ON addresses TO analyst_ro;
+REVOKE SELECT ON suppliers FROM analyst_ro;
+GRANT SELECT (supplier_id, supplier_name, country, rating)
+  ON suppliers TO analyst_ro;
+
 ALTER ROLE analyst_ro SET default_transaction_read_only = on;
 ALTER ROLE analyst_ro SET statement_timeout = '5s';
 ALTER ROLE analyst_ro SET idle_in_transaction_session_timeout = '10s';

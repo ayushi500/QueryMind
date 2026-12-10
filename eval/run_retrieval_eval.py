@@ -1,12 +1,13 @@
 """Measure retrieval quality (Recall@5, Recall@10, MRR, Complete@k) for each retrieval strategy.
 
-    python -m eval.run_retrieval_eval
+    python -m eval.run_retrieval_eval [--split dev|heldout|all]
 
 Needs only embeddings (a Gemini key, or EMBEDDING_PROVIDER=hash for a plumbing check; hash numbers are NOT meaningful).
 The relevant tables of each question are the tables of its gold SQL (extracted with sqlglot).
 """
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import datetime
 
@@ -17,11 +18,12 @@ from app.rag.embeddings import get_embedder
 from app.rag.evaluation import evaluate_retrieval
 from app.rag.retriever import STRATEGIES, Retriever
 from eval.run_eval import RESULTS_DIR
-from eval.scoring import gold_tables, load_questions
+from eval.scoring import gold_tables, load_questions, questions_fingerprint
 
 
-def benchmark_items() -> list[dict]:
-    return [{"id": q["id"], "question": q["question"], "relevant": gold_tables(q["gold_sql"])} for q in load_questions()["questions"]]
+def benchmark_items(split: str = "dev") -> list[dict]:
+    return [{"id": q["id"], "question": q["question"], "relevant": gold_tables(q["gold_sql"])}
+            for q in load_questions(split)["questions"]]
 
 
 def markdown(res: dict) -> str:
@@ -35,16 +37,27 @@ def markdown(res: dict) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
+def run(split: str = "dev") -> dict:
     s = get_settings()
     retriever = Retriever(admin_engine(), get_embedder(s), load_schema(admin_engine()), s)
-    res = evaluate_retrieval(retriever, benchmark_items(), STRATEGIES)
-    print(f"Embedding provider: {s.embedding_provider}; {res['questions']} questions\n")
+    res = evaluate_retrieval(retriever, benchmark_items(split), STRATEGIES)
+    print(f"Embedding provider: {s.embedding_provider}; split: {split}; {res['questions']} questions\n")
+    if s.embedding_provider == "hash":
+        print("WARNING: hash embeddings are not semantic; these numbers are only a plumbing check.\n")
     print(markdown(res))
-    out = RESULTS_DIR / f"retrieval-{datetime.now():%Y%m%d-%H%M%S}.json"
+    print("\nPer strategy, 'misses' lists questions whose needed tables were not all retrieved (see the JSON).")
+    out = RESULTS_DIR / f"retrieval-{split}-{datetime.now():%Y%m%d-%H%M%S}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"embedding_provider": s.embedding_provider, **res}, indent=2))
+    out.write_text(json.dumps({"embedding_provider": s.embedding_provider, "embedding_model": s.embedding_model,
+                               "split": split, "questions_hash": questions_fingerprint(split), **res}, indent=2))
     print(f"\nRaw results: {out}")
+    return res
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
+    run(ap.parse_args().split)
 
 
 if __name__ == "__main__":

@@ -67,14 +67,17 @@ def build_agent_graph(ctx: AppContext, toolbox: ToolBox, use_rag: bool):
         if not resp.tool_calls:
             update["final_text"] = (resp.text or "").strip()
 
-        # A provider should return plain text when no tools are offered.
-        # Do not silently accept another tool call as a final answer.
+        # A provider should return plain text when no tools are offered. If it asks for another tool call
+        # anyway, do NOT throw away the query that already succeeded: the result is real and validated.
+        # Finish the run with a plain fallback sentence and record what happened in the trace.
         elif toolbox.last_result is not None:
-            update["status"] = "failed"
+            r = toolbox.last_result
             update["final_text"] = (
-                "The SQL query succeeded, but the model did not provide "
-                "a final text answer."
+                f"The query succeeded and returned {r.row_count} row(s)"
+                f"{' (truncated)' if r.truncated else ''}. See the result table; "
+                "the model did not write an explanation."
             )
+            update["trace"][0]["note"] = "tool call ignored: a query had already succeeded"
 
         return update
 
@@ -128,7 +131,7 @@ def build_agent_graph(ctx: AppContext, toolbox: ToolBox, use_rag: bool):
         }
 
     def after_agent(state: AgentState) -> str:
-        if state.get("status") == "failed":
+        if state.get("status") == "failed" or state.get("final_text"):
             return "end"
 
         if not state["messages"][-1].tool_calls:

@@ -77,6 +77,8 @@ def build_pipeline_graph(ctx: AppContext):
         }
         try:
             out = SQLOutput.model_validate_json(resp.text or "")
+            if out.sql is None:
+                out.sql = ""
         except Exception:
             out = SQLOutput(sql="")
             update["error"] = "The model did not return valid JSON with an 'sql' field."

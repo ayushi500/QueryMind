@@ -22,7 +22,7 @@ class UIFake:
         name = response_model.__name__ if response_model else ""
         prompt = messages[0].text or ""
         if name == "RewriteOutput":
-            new_q = prompt.split("NEW QUESTION:\n", 1)[1].strip()
+            new_q = prompt.split("FOLLOW-UP QUESTION:\n", 1)[1].split("\n\n", 1)[0].strip()
             # behave like a real rewriter: resolve the follow-up, leave unrelated questions unchanged
             standalone = "Show only the 3 most expensive products" if "top 3" in new_q.lower() else new_q
             return LLMResponse(text=json.dumps({"standalone_question": standalone}), input_tokens=60, output_tokens=12)

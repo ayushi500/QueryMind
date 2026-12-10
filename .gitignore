@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 eval/results/
+venv/
+node_modules/
+tests/ui/node_modules/

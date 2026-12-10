@@ -23,6 +23,10 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/shop
       READONLY_DATABASE_URL: postgresql+psycopg://analyst_ro:analyst_ro_dev_password@db:5432/shop
     ports: ["8000:8000"]
+    volumes:
+      # evaluation results written inside the container (docker compose run --rm api python -m eval.run_all ...)
+      # land in ./eval/results on your machine instead of disappearing with the container
+      - ./eval/results:/srv/eval/results
     depends_on:
       db: { condition: service_healthy }
 

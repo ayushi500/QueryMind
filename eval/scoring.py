@@ -10,11 +10,37 @@ import sqlglot
 import yaml
 from sqlglot import exp
 
-QUESTIONS_FILE = Path(__file__).with_name("questions.yaml")
+import hashlib
+
+QUESTIONS_FILE = Path(__file__).with_name("questions.yaml")      # "dev": used while tuning prompts / glossary / examples
+HELDOUT_FILE = Path(__file__).with_name("heldout.yaml")          # "heldout": only for final numbers, never for tuning
+SPLIT_FILES = {"dev": [QUESTIONS_FILE], "heldout": [HELDOUT_FILE], "all": [QUESTIONS_FILE, HELDOUT_FILE]}
 
 
-def load_questions() -> dict:
-    return yaml.safe_load(QUESTIONS_FILE.read_text())
+def load_questions(split: str = "dev") -> dict:
+    """{"questions": [...], "adversarial": [...]} for split 'dev' (default), 'heldout' or 'all'.
+    Every question gets a 'split' key. Ids are unique across splits."""
+    if split not in SPLIT_FILES:
+        raise ValueError(f"Unknown split '{split}'. Choose from: {', '.join(SPLIT_FILES)}")
+    questions: list[dict] = []
+    adversarial: list[dict] = []
+    for path in SPLIT_FILES[split]:
+        name = "heldout" if path == HELDOUT_FILE else "dev"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        questions += [{**q, "split": name} for q in data["questions"]]
+        adversarial += [{**a, "split": name} for a in data.get("adversarial", [])]
+    ids = [q["id"] for q in questions + adversarial]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate question ids across benchmark files")
+    return {"questions": questions, "adversarial": adversarial}
+
+
+def questions_fingerprint(split: str = "dev") -> str:
+    """Short hash of the benchmark file(s): shows in every result file that the question set did not change."""
+    h = hashlib.sha256()
+    for path in SPLIT_FILES[split]:
+        h.update(path.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def _norm_cell(v: Any) -> Any:

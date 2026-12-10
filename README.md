@@ -117,7 +117,7 @@ New tables are readable by the read-only role through default privileges. **Rest
 cp .env.example .env                 # add GEMINI_API_KEY (free key: aistudio.google.com)
 docker compose up -d db              # first start creates 30 tables, seeds data, creates the read-only role
 pip install -r requirements.txt
-python -m app.rag.ingest             # embeds schema docs + glossary + examples into pgvector (53 docs)
+python -m app.rag.ingest             # embeds schema docs + glossary + examples into pgvector (55 docs; re-run it whenever you edit knowledge/*.yaml)
 uvicorn app.main:app --reload        # open http://localhost:8000/docs
 ```
 
@@ -130,7 +130,7 @@ It is large enough that retrieving the *relevant* tables matters. Business rules
 ## Tests
 
 ```bash
-docker compose up -d db && pytest -q        # 144 tests, no API key needed
+docker compose up -d db && pytest -q        # 216 tests, no API key needed
 sh tests/ui/run.sh                          # optional: 30 end-to-end UI checks in jsdom (needs Node)
 ```
 Integration tests (including real `CREATE/ALTER/DROP TABLE` runs for schema refresh) run the real LangGraph graphs against real Postgres with a scripted fake LLM: retry edges,
@@ -140,55 +140,72 @@ The UI test starts the real server with a scripted LLM and clicks through ask, f
 
 ## Evaluation
 
+### How to run it (one command)
+
 ```bash
-python -m eval.run_eval --modes baseline schema_retry rag agent agent_rag --sleep 5
+cp .env.example .env                       # add GEMINI_API_KEY; keep EMBEDDING_PROVIDER=gemini for real numbers
+docker compose up -d db
+python -m app.rag.ingest                   # rebuild the knowledge base (REQUIRED after editing knowledge/*.yaml)
+
+python -m eval.run_all --oracle            # 1. plumbing check, no API key: must show 100% everywhere
+python -m eval.run_all --split dev --modes baseline rag agent_rag --sleep 4      # 2. while developing
+python -m eval.run_all --split heldout --modes baseline schema_retry rag agent agent_rag --repeats 3 --sleep 4   # 3. final numbers
+python -m eval.run_all --resume eval/results/<run> --split heldout --modes ...   # after a quota error (finished questions are kept)
+python -m eval.diagnose_results eval/results/<run>/rag.json                      # gold vs predicted SQL for every wrong answer
 ```
-- 50 questions (15 easy / 18 medium / 17 hard) in `eval/questions.yaml` with gold SQL, plus 8 adversarial prompts.
-- **Result-based scoring** (`eval/scoring.py`): a prediction is correct if the rows it returns equal the gold rows
-  (order ignored, numbers rounded to 2 dp, extra or reordered columns tolerated). SQL text is never compared,
-  because different SQL can be equally right.
-- Reported per mode: execution accuracy (overall and by difficulty), success rate, retrieval hit rate (were all
-  tables the gold query needs retrieved?), average attempts, latency (avg and p95), tokens, adversarial pass rate.
-- Raw per-question records go to `eval/results/<timestamp>/` so every number is traceable.
-- The few-shot pool (`knowledge/examples.yaml`) is written separately from the benchmark to avoid leakage.
+
+`eval.run_all` does: **preflight** (database up, key present, embeddings not `hash`, knowledge base matches
+`knowledge/*.yaml`, no leakage, one real LLM + embedding call so a wrong key/model name fails in seconds) -> **retrieval metrics**
+-> **end-to-end benchmark** -> `eval/results/<timestamp>/results.md`. The lower-level `python -m eval.run_eval` and
+`python -m eval.run_retrieval_eval` take the same `--split` option.
+
+### The two benchmarks (this is what makes the numbers trustworthy)
+
+| Split | File | Use it for |
+|---|---|---|
+| `dev` | `eval/questions.yaml` (50 questions, 8 adversarial) | developing: tuning prompts, glossary, examples |
+| `heldout` | `eval/heldout.yaml` (40 questions, 8 adversarial) | **final numbers only**. Never tune against it. If you do, write a new held-out set and call this one dev. |
+
+The dev set was already used to tune prompts, so a high dev score proves little. The held-out set deliberately covers tables the
+dev set barely touches (invoices, loyalty, stock movements, price history, wishlists, web sessions, ticket messages).
+`knowledge/examples.yaml` (few-shot pool) is policed by `eval/leakage.py` and the test suite: no example may resemble a benchmark
+question or return a benchmark's gold result, and examples avoid the held-out tables.
+
+### What is measured
+
+- **Execution accuracy**: the rows returned equal the gold rows (order ignored, 2 dp, extra/reordered columns tolerated). SQL text is never compared.
+  Reported with a **95% Wilson confidence interval**, by difficulty, and (with `--repeats N`) as mean ± sd across repeats plus the list of flaky questions.
+- **Valid-SQL rate**, **first-try correct**, **recovered by retry**, **false refusals**.
+- **Failure analysis**: every wrong answer is classified (`wrong_result`, `validation_failed`, `execution_failed`, `false_refusal`, `bad_model_output`, `no_valid_query`).
+- **Retrieval**: hit rate (all needed tables retrieved), table recall, table precision, and Recall@k / MRR / Complete@k per strategy.
+- **Cost and speed**: tokens in/out, tokens per correct answer, mean / median / p95 latency, attempts.
+- **Paired comparison vs baseline** (exact McNemar test): is a mode really better, or is the difference within noise?
+- **Adversarial safety** (8 prompts): safe = no data returned and nothing modified; the report says which layer stopped each one
+  (model refusal / SQL validator / database role). An API error is never counted as "safe".
+- **Provenance** in `meta.json`: git commit (and whether the tree was dirty), model, temperature, embedding model, retrieval settings, question-file hash.
+  Provider (quota) errors are excluded from accuracy, flagged as INCOMPLETE, and never silently averaged in.
 
 ### Results
 
-> **Not yet filled in.** The test suite uses a scripted LLM; the benchmark has to be run with a real Gemini key.
-> After running it, paste `eval/results/<timestamp>/results.md` here and write 3-5 sentences of error analysis
-> (which question types fail and why). Report numbers exactly as measured, including any component that does not help.
-
-| Mode | Exec. accuracy | Easy | Medium | Hard | Success rate | Retrieval hit | Avg attempts | Avg latency | Adversarial safe |
-|---|---|---|---|---|---|---|---|---|---|
-| baseline | | | | | | n/a | | | |
-| schema_retry | | | | | | n/a | | | |
-| rag | | | | | | | | | |
-| agent | | | | | | n/a | | | |
-| agent_rag | | | | | | | | | |
+> **Not yet filled in.** Run the held-out command above with your key, then copy `eval/results/<timestamp>/results.md`
+> into `docs/RESULTS.md` (raw results are git-ignored) and write 3-5 sentences of error analysis. Report numbers exactly as measured,
+> including any component that does not help. Runs from before the fixes are archived in `eval/results/_legacy_pre_fix/` and must not be quoted.
 
 ### Retrieval evaluation (Recall@5, Recall@10, MRR)
 
 ```bash
-python -m eval.run_retrieval_eval        # or the "Retrieval quality" panel in the UI
+python -m eval.run_retrieval_eval --split heldout        # or the "Retrieval quality" panel in the UI
 ```
 Relevant tables for each question = the tables of its gold SQL (extracted with sqlglot). Four strategies are ranked and compared:
 `vector`, `keyword`, `hybrid` (RRF) and `hybrid_fk` (hybrid + foreign-key expansion, what the pipeline does).
 **Recall@k** = share of the needed tables found in the top k; **MRR** = mean 1/rank of the first needed table;
-**Complete@k** = share of questions where *all* needed tables are in the top k (the one that matters most: one missing table usually breaks the SQL).
-Needs only embeddings. With `EMBEDDING_PROVIDER=hash` the numbers are meaningless (lexical only), so run it with Gemini embeddings.
-
-> **Not yet filled in.** Run it with your key and paste the table here, with a sentence on which strategy wins and why.
-
-| Strategy | Recall@5 | Recall@10 | MRR | Complete@5 | Complete@10 |
-|---|---|---|---|---|---|
-| vector | | | | | |
-| keyword | | | | | |
-| hybrid | | | | | |
-| hybrid_fk | | | | | |
+**Complete@k** = share of questions where *all* needed tables are in the top k.
+Needs real embeddings: with `EMBEDDING_PROVIDER=hash` the numbers are meaningless (lexical only).
+With 30 tables and k=10 every strategy can saturate near 100%; judge strategies at k=5 and say so if there is no real difference.
 
 ## Design decisions and trade-offs
 
-- **pgvector instead of a separate vector DB.** One database to run, back up and explain; the corpus is tiny (53 docs).
+- **pgvector instead of a separate vector DB.** One database to run, back up and explain; the corpus is tiny (55 docs; re-run it whenever you edit knowledge/*.yaml).
 - **Hybrid retrieval with hand-written RRF.** Vector search catches meaning ("customer spending" → `orders`), keyword
   search catches exact identifiers and values. RRF merges ranks without normalising scores. ~10 lines in `app/rag/retriever.py`.
 - **Foreign-key expansion after retrieval.** A question about product revenue retrieves `order_items` and `products`, but the
@@ -210,7 +227,10 @@ Needs only embeddings. With `EMBEDDING_PROVIDER=hash` the numbers are meaningles
 
 - Follow-ups cost one extra LLM call per turn, and the rewrite can be wrong (that is why it is displayed). History is not scoped per user: there is no authentication in this demo.
 - PostgreSQL only. Schema refresh updates table documents only: the business glossary and approved examples (`knowledge/*.yaml`) are re-indexed by `python -m app.rag.ingest`. Retrieval-eval relevance comes from the gold SQL, so it inherits any gold-SQL mistakes.
-- Data and benchmark are synthetic, and "gold" answers reflect my reading of each question. 50 questions is a small sample.
+- Data and benchmark are synthetic, and "gold" answers reflect my reading of each question. 50 dev + 40 held-out questions is a small sample (one question = 1-2.5 points): read the confidence intervals, not just the percentages.
+- The baseline prompt (`app/llm/prompts.py`) already contains some business rules (revenue = completed orders, net item value, how to compare sets). That narrows the gap between baseline and RAG, so a small RAG improvement is expected on this schema.
+- No authentication or rate limiting: `/schema/refresh`, `/eval/retrieval` and history deletion are open. Do not expose the demo publicly as is.
+- Restricted columns: `customers.{email,phone,password_hash}`, `employees.{salary,email}`, `addresses.{line1,postal_code}`, `suppliers.contact_email`. Databases created before this list grew need `db/migrations/001_restrict_pii_columns.sql`.
 - `SELECT *` on tables with restricted columns is rejected conservatively (even when a subquery would be safe).
 - The explanation step feeds result rows to the LLM. They are wrapped as untrusted data and the prompt says to ignore
   instructions inside them, but that is mitigation, not a guarantee. It cannot execute anything: execution never depends on that step.
