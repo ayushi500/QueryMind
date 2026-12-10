@@ -432,7 +432,7 @@ def build_report(meta: dict, summaries: list[dict], mode_recs: dict[str, list[di
 # --------------------------------------------------------------------------- orchestration
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--modes", nargs="+", default=["baseline", "rag", "agent_rag"], choices=list(MODES))
+    ap.add_argument("--modes", nargs="+", default=None, choices=list(MODES))
     ap.add_argument("--split", choices=["dev", "heldout", "all"], default="dev",
                     help="dev = tune on this; heldout = final numbers only (default: dev)")
     ap.add_argument("--repeats", type=int, default=1, help="run every question N times (LLM output varies); reports mean ± sd")
@@ -459,6 +459,8 @@ def _load_partial(path: Path) -> dict[tuple[int, str], dict]:
 
 
 def execute(args) -> Path:
+    if args.modes is None:
+        args.modes = ["baseline", "rag"] if args.oracle else ["baseline", "rag", "agent_rag"]
     if args.limit < 0 or args.sleep < 0 or args.repeats < 1:
         raise SystemExit("--limit and --sleep cannot be negative; --repeats must be >= 1")
     if args.oracle and any(m in AGENT_MODES for m in args.modes):

@@ -10,7 +10,6 @@ from app.rag import ingest as kb_ingest
 from app.rag import schema_sync
 from app.llm.base import Message
 
-PLACEHOLDER_KEYS = ("", "dummy", "your-key", "changeme")
 
 
 def check_database() -> tuple[str, str]:
@@ -28,7 +27,7 @@ def check_api_settings(oracle: bool) -> list[tuple[str, str]]:
         return [("warn", "ORACLE mode: no real model is used; scores prove nothing about quality")]
     out = []
     key = (s.gemini_api_key or "").strip().lower()
-    if not key or any(key.startswith(p) for p in PLACEHOLDER_KEYS if p):
+    if not key or key.startswith(("dummy", "your", "changeme")) or "api_key_here" in key:
         out.append(("error", "GEMINI_API_KEY is missing or still a placeholder (edit .env)"))
     else:
         out.append(("ok", f"Gemini key present; model = {s.gemini_model}"))
