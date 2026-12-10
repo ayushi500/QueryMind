@@ -76,6 +76,15 @@ Everything that comes from the server is inserted with `textContent`, never as H
 | Database schema | table list, "Check for changes", "Refresh schema now" |
 | Retrieval quality | runs the retrieval evaluation and shows the metrics table |
 
+### Screenshots
+
+**Application interface**
+
+![QueryMind application interface](docs/screenshots/querymind-interface.jpeg)
+
+**Generated SQL, visualization, and query results**
+
+![QueryMind query results](docs/screenshots/querymind-results.jpeg)
 ## API
 
 | Endpoint | Purpose |
